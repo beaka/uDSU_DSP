@@ -3,6 +3,7 @@ WIP uDSC library for Arduino. Of course only applicable to the LGT8F328P.
 Math functions implemented are in the header file and two examples are implemented so far, FIR filter and Biquad.
 
 Added some trig functions in asm,
+
 dsu_cos_fix(angle)	Fixed-point cosine (0..65535 → -32767..32767)	~2.22 µs	≤ 3 LSB across all 65,536 angles
 
 dsu_sin_fix(angle)	Fixed-point sine (0..65535 → -32767..32767)	~2.25 µs	≤ 3 LSB across all 65,536 angles
