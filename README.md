@@ -2,6 +2,15 @@ WIP uDSC library for Arduino. Of course only applicable to the LGT8F328P.
 
 Math functions implemented are in the header file and two examples are implemented so far, FIR filter and Biquad.
 
+Added some trig functions in asm,
+dsu_cos_fix(angle)	Fixed-point cosine (0..65535 → -32767..32767)	~2.22 µs	≤ 3 LSB across all 65,536 angles
+dsu_sin_fix(angle)	Fixed-point sine (0..65535 → -32767..32767)	~2.25 µs	≤ 3 LSB across all 65,536 angles
+dsu_sincos_fix(angle, &s, &c)	Paired sine & cosine in one call	~5.40 µs	≤ 3 LSB across all 65,536 angles
+dsu_mag(i, q)	Euclidean magnitude \(\lfloor\sqrt{I^2 + Q^2}\rfloor\)	~4.00 µs	Exact integer root (SSQX + SMACSS)
+dsu_atan2(y, x)	4-quadrant phase angle (-32768..32767 = -180°..+180°)	~3.00 µs	< 0.25° max error (XDIVR + polynomial)
+uDSC FIR filter (15 / 31 / 47 taps)	3.41 / 5.28 / 7.16 µs	3.75 cycles/tap (XMACSS auto-inc)
+
+
 Added a FFT example, 128 bin completes in 6ms.
 
 Added property FIR to change coefficients in existing instance, added a delay property for I/Q quadrature sync and converted to a circular buffer for speed.
