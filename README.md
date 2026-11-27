@@ -48,17 +48,28 @@ ISR(){
   current_I = (int16_t)ADC - 512;
   ...
   int16_t delayed_I = 0;
+  
   int32_t q_raw = hilbertFilter.update(current_I, &delayed_I);
+  
   int16_t shifted_I = (int16_t)(q_raw >> 15);
+  
   demodulated_audio = shifted_I + current_Q; //Demodulated audio
+  
 }
 
+
 change_coefficients(){
+
     cli();
+    
     hilbertFilter.setCoefficients(hilbert_am);
+    
     hilbertFilter.reset();
+    
     sei();
+    
 }
+
 
 
 
