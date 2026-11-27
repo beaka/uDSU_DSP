@@ -28,21 +28,34 @@ How to use the FIR:
 
 #define FILTER_TAPS 47
 
+
 int16_t hilbert_ssb[FILTER_TAPS] = {
+
   0, 0, 0, 0, 0, -1, 0, -9,
+  
   0, -70, 0, -353, 0, -1223, 0, -3016,
+  
   0, -5305, 0, -6426, 0, -4577, 0, 0,
+  
   0, 4577, 0, 6426, 0, 5305, 0, 3016,
+  
   0, 1223, 0, 353, 0, 70, 0, 9,
+  
   0, 1, 0, 0, 0, 0, 0
+  
 };
+
 
 uDSU_FIR hilbertFilter(hilbert_ssb, FILTER_TAPS);
 
 Setup(){
+
    hilbertFilter.begin(true);  // Initializes DSU hardware mapping
+   
    ... setup ADC etc
+   
 }
+
 
 ISR(){
   current_I = (int16_t)ADC - 512;
