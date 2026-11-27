@@ -117,6 +117,7 @@
 #define ASRA	0xd0	
 #define ASRAS	0xf0	
 
+.global dsu_clr
 .global dsu_da
 .global dsu_init
 .global local_dsu_reset
@@ -271,6 +272,548 @@
  .global dsu_ashr3
  .global dsu_div1
  .global dsu_fmacss
+ 
+.global dsu_mag
+.global dsu_atan2
+
+; uint16_t dsu_mag(int16_t i, int16_t q)
+dsu_mag:
+    ; 1. DA = i^2 using verified SSQX (0x89)
+    out   DSDX, r24
+    ldi   r20, SSQX
+    out   DSIR, r20
+    nop
+
+    ; 2. DA += q^2 using verified SMACSS (0x77)
+    out   DSDX, r22
+    out   DSDY, r22
+    ldi   r20, SMACSS
+    out   DSIR, r20
+    nop
+    nop
+
+    ; Read 32-bit sum of squares (i^2 + q^2)
+    in    r22, DSAL
+    in    r24, DSAH
+
+    ; 3. 16-iteration restoring integer sqrt(r24:r25:r22:r23) -> r18:r19
+    clr   r18
+    clr   r19
+    clr   r20
+    clr   r21
+    ldi   r26, 16
+1:
+    lsl   r22
+    rol   r23
+    rol   r24
+    rol   r25
+    rol   r20
+    rol   r21
+
+    lsl   r22
+    rol   r23
+    rol   r24
+    rol   r25
+    rol   r20
+    rol   r21
+
+    lsl   r18
+    rol   r19
+
+    movw  r30, r18
+    lsl   r30
+    rol   r31
+    ori   r30, 1
+
+    cp    r20, r30
+    cpc   r21, r31
+    brlo  2f
+    sub   r20, r30
+    sbc   r21, r31
+    ori   r18, 1
+2:
+    dec   r26
+    brne  1b
+
+    movw  r24, r18
+    ret
+
+
+; uint16_t dsu_atan2(int16_t y, int16_t x)
+dsu_atan2:
+    push  r16
+    push  r17
+
+    mov   r16, r25
+    andi  r16, 0x80
+    sbrc  r23, 7
+    ori   r16, 0x40
+
+    ; ay = abs(y)
+    sbrs  r25, 7
+    rjmp  1f
+    com   r24
+    com   r25
+    adiw  r24, 1
+1:
+    ; ax = abs(x)
+    sbrs  r23, 7
+    rjmp  2f
+    com   r22
+    com   r23
+    subi  r22, 0xFF
+    sbci  r23, 0xFF
+2:
+    mov   r18, r24
+    or    r18, r25
+    or    r18, r22
+    or    r18, r23
+    brne  3f
+    clr   r24
+    clr   r25
+    rjmp  8f
+3:
+    cp    r22, r24
+    cpc   r23, r25
+    brsh  4f
+    movw  r18, r24
+    movw  r24, r22
+    movw  r22, r18
+    ori   r16, 0x01
+4:
+    ; Clear DX first so leftover DX doesn't affect XDIVR
+    clr   r18
+    out   DSDX, r18
+    out   DSAL, r18
+    out   DSAH, r24
+    out   DSDY, r22
+    ldi   r20, XDIVR
+    out   DSIR, r20
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    in    r26, DSAL
+
+    cp    r24, r22
+    cpc   r25, r23
+    brne  5f
+    ldi   r24, 0x00
+    ldi   r25, 0x20
+    rjmp  6f
+5:
+    movw  r24, r26
+    ldi   r22, 0xFF
+    ldi   r23, 0xFF
+    sub   r22, r26
+    sbc   r23, r27
+    rcall dsu_xmuluu
+
+    ldi   r22, 0x7D
+    ldi   r23, 0x11
+    rcall dsu_xmuluu
+
+    lsr   r27
+    ror   r26
+    lsr   r27
+    ror   r26
+    lsr   r27
+    ror   r26
+    add   r24, r26
+    adc   r25, r27
+6:
+    sbrs  r16, 0
+    rjmp  7f
+    ldi   r22, 0x00
+    ldi   r23, 0x40
+    sub   r22, r24
+    sbc   r23, r25
+    movw  r24, r22
+7:
+    sbrs  r16, 6
+    rjmp  9f
+    ldi   r22, 0x00
+    ldi   r23, 0x80
+    sub   r22, r24
+    sbc   r23, r25
+    movw  r24, r22
+9:
+    sbrs  r16, 7
+    rjmp  8f
+    com   r24
+    com   r25
+    adiw  r24, 1
+8:
+    pop   r17
+    pop   r16
+    ret
+
+
+ 
+ .global dsu_cos_fix
+.global dsu_sin_fix
+
+; int16_t dsu_sin_fix(uint16_t angle)
+; Input:  r24:r25 = angle in [0..65535]
+; Output: r24:r25 = sin(angle) in [-32767..32767] (Q1.15)
+;.global dsu_cos_fix
+;.global dsu_sin_fix
+
+;dsu_sin_fix:
+    ;subi r25, 0x40
+
+;dsu_cos_fix:
+    ;; 1. Save quadrant bits and mask angle to 14 bits [0..16383]
+    ;mov  r18, r25
+    ;andi r25, 0x3F
+    ;sbrs r18, 6
+    ;rjmp 1f
+    ;ldi  r20, 0x00
+    ;ldi  r21, 0x40
+    ;sub  r20, r24
+    ;sbc  r21, r25
+    ;movw r24, r20
+
+    ;; Catch exact PI/2 and 3*PI/2 boundaries (x == 0x4000 -> cos = 0)
+    ;cpi  r25, 0x40
+    ;brne 1f
+    ;clr  r24
+    ;clr  r25
+    ;ret
+;1:
+    ;; 2. Scale x from 14-bit [0..16383] to 16-bit Q16 [0..65532]
+    ;lsl  r24
+    ;rol  r25
+    ;lsl  r24
+    ;rol  r25
+
+    ;; 3. u = (x * x) >> 16  via verified dsu_xmuluu (returns high word in r24:r25)
+    ;movw r22, r24
+    ;rcall dsu_xmuluu
+    ;movw r20, r24           ; Save u (Q16) in r20:r21
+
+    ;; 4. tmp = (u * 1252) >> 16  (1252 = 0x04E4)
+    ;ldi  r22, 0xE4
+    ;ldi  r23, 0x04
+    ;rcall dsu_xmuluu        ; r24:r25 = (u * 1252) >> 16
+
+    ;; 5. q = 15304 - tmp  (15304 = 0x3BC8)
+    ;ldi  r22, 0xC8
+    ;ldi  r23, 0x3B
+    ;sub  r22, r24
+    ;sbc  r23, r25           ; r22:r23 = q
+
+    ;; 6. tmp2 = (u * q) >> 16
+    ;movw r24, r20           ; u -> r24:r25
+    ;rcall dsu_xmuluu        ; r24:r25 = (u * q) >> 16
+
+    ;; 7. term_q15 = 32768 - (tmp2 >> 1)
+    ;lsr  r25
+    ;ror  r24
+    ;ldi  r22, 0x00
+    ;ldi  r23, 0x80
+    ;sub  r22, r24
+    ;sbc  r23, r25           ; r22:r23 = term_q15
+
+    ;; 8. one_minus_u_q15 = 32768 - (u >> 1)
+    ;lsr  r21
+    ;ror  r20
+    ;ldi  r24, 0x00
+    ;ldi  r25, 0x80
+    ;sub  r24, r20
+    ;sbc  r25, r21           ; r24:r25 = one_minus_u_q15
+
+    ;; 9. res_q15 = (((1 - u)_Q15 * term_Q15) >> 16) << 1
+    ;rcall dsu_xmuluu        ; r24:r25 = result in Q14 [0..16384]
+    ;lsl  r24
+    ;rol  r25                ; r24:r25 = result in Q15 [0..32768]
+
+    ;; Clamp +32768 (0x8000) to +32767 (0x7FFF)
+    ;cpi  r25, 0x80
+    ;brne 2f
+    ;ldi  r24, 0xFF
+    ;ldi  r25, 0x7F
+;2:
+    ;; 10. Negate result in quadrants 1 and 2
+    ;mov  r20, r18
+    ;lsl  r20
+    ;eor  r18, r20
+    ;sbrs r18, 7
+    ;rjmp 3f
+    ;com  r24
+    ;com  r25
+    ;adiw r24, 1
+;3:
+    ;ret
+
+
+; working function
+;.global dsu_cos_fix
+;.global dsu_sin_fix
+
+;dsu_sin_fix:
+    ;subi r25, 0x40
+
+;dsu_cos_fix:
+    ;; 1. Save quadrant bits and mask angle to 14 bits [0..16383]
+    ;mov  r18, r25
+    ;andi r25, 0x3F
+    ;sbrs r18, 6
+    ;rjmp 1f
+    ;ldi  r20, 0x00
+    ;ldi  r21, 0x40
+    ;sub  r20, r24
+    ;sbc  r21, r25
+    ;movw r24, r20
+
+    ;; Catch exact PI/2 and 3*PI/2 boundaries (x == 0x4000 -> cos = 0)
+    ;cpi  r25, 0x40
+    ;brne 1f
+    ;clr  r24
+    ;clr  r25
+    ;ret
+;1:
+    ;; 2. Scale x from 14-bit [0..16383] to 16-bit Q16 [0..65532]
+    ;lsl  r24
+    ;rol  r25
+    ;lsl  r24
+    ;rol  r25
+
+    ;; 3. u = (x * x) >> 16 via verified dsu_xmuluu
+    ;movw r22, r24
+    ;rcall dsu_xmuluu
+    ;movw r26, r24           ; Save u (Q16) safely in r26:r27 (untouched by dsu_xmuluu!)
+
+    ;; 4. tmp = (u * 1252) >> 16  (1252 = 0x04E4)
+    ;ldi  r22, 0xE4
+    ;ldi  r23, 0x04
+    ;rcall dsu_xmuluu        ; r24:r25 = (u * 1252) >> 16
+
+    ;; 5. q = 15304 - tmp  (15304 = 0x3BC8)
+    ;ldi  r22, 0xC8
+    ;ldi  r23, 0x3B
+    ;sub  r22, r24
+    ;sbc  r23, r25           ; r22:r23 = q
+
+    ;; 6. tmp2 = (u * q) >> 16
+    ;movw r24, r26           ; u -> r24:r25
+    ;rcall dsu_xmuluu        ; r24:r25 = (u * q) >> 16
+
+    ;; 7. term_q15 = 32768 - (tmp2 >> 1)
+    ;lsr  r25
+    ;ror  r24
+    ;ldi  r22, 0x00
+    ;ldi  r23, 0x80
+    ;sub  r22, r24
+    ;sbc  r23, r25           ; r22:r23 = term_q15
+
+    ;; 8. one_minus_u_q15 = 32768 - (u >> 1)
+    ;lsr  r27
+    ;ror  r26
+    ;ldi  r24, 0x00
+    ;ldi  r25, 0x80
+    ;sub  r24, r26
+    ;sbc  r25, r27           ; r24:r25 = one_minus_u_q15
+
+    ;; 9. res_q15 = (((1 - u)_Q15 * term_Q15) >> 16) << 1
+    ;rcall dsu_xmuluu        ; r24:r25 = result in Q14 [0..16384]
+    ;lsl  r24
+    ;rol  r25                ; r24:r25 = result in Q15 [0..32768]
+
+    ;; Clamp +32768 (0x8000) to +32767 (0x7FFF)
+    ;cpi  r25, 0x80
+    ;brne 2f
+    ;ldi  r24, 0xFF
+    ;ldi  r25, 0x7F
+;2:
+    ;; 10. Negate result in quadrants 1 and 2
+    ;mov  r20, r18
+    ;lsl  r20
+    ;eor  r18, r20
+    ;sbrs r18, 7
+    ;rjmp 3f
+    ;com  r24
+    ;com  r25
+    ;adiw r24, 1
+;3:
+    ;ret
+
+.global dsu_cos_fix
+.global dsu_sin_fix
+
+dsu_sin_fix:
+    subi r25, 0x40
+
+dsu_cos_fix:
+    ; 1. Save quadrant bits and mask angle to 14 bits [0..16383]
+    mov  r18, r25
+    andi r25, 0x3F
+    sbrs r18, 6
+    rjmp 1f
+    ldi  r20, 0x00
+    ldi  r21, 0x40
+    sub  r20, r24
+    sbc  r21, r25
+    movw r24, r20
+
+    ; Catch exact PI/2 and 3*PI/2 boundaries (x == 0x4000 -> cos = 0)
+    cpi  r25, 0x40
+    brne 1f
+    clr  r24
+    clr  r25
+    ret
+1:
+    ; 2. Scale x from 14-bit [0..16383] to 16-bit Q16 [0..65532]
+    lsl  r24
+    rol  r25
+    lsl  r24
+    rol  r25
+
+    ; 3. u = (x * x) >> 16 via verified dsu_xmuluu
+    movw r22, r24
+    rcall dsu_xmuluu
+    movw r26, r24           ; Save u (Q16) in r26:r27
+
+    ; 4. tmp = (u * 1252) >> 16  (1252 = 0x04E4)
+    ldi  r22, 0xE4
+    ldi  r23, 0x04
+    rcall dsu_xmuluu        ; r24:r25 = (u * 1252) >> 16
+
+    ; 5. q = 15304 - tmp  (15304 = 0x3BC8)
+    ldi  r22, 0xC8
+    ldi  r23, 0x3B
+    sub  r22, r24
+    sbc  r23, r25           ; r22:r23 = q
+
+    ; 6. tmp2 = (u * q) >> 16
+    movw r24, r26           ; u -> r24:r25
+    rcall dsu_xmuluu        ; r24:r25 = (u * q) >> 16
+
+    ; 7. term_q15 = 32768 - (tmp2 >> 1)
+    lsr  r25
+    ror  r24
+    ldi  r22, 0x00
+    ldi  r23, 0x80
+    sub  r22, r24
+    sbc  r23, r25           ; r22:r23 = term_q15
+
+    ; 8. one_minus_u_q15 = 32768 - (u >> 1)
+    lsr  r27
+    ror  r26
+    ldi  r24, 0x00
+    ldi  r25, 0x80
+    sub  r24, r26
+    sbc  r25, r27           ; r24:r25 = one_minus_u_q15
+
+    ; 9. res_q15 = (((1 - u)_Q15 * term_Q15) >> 16) << 1
+    rcall dsu_xmuluu        ; r24:r25 = result in Q14 [0..16384]
+    lsl  r24
+    rol  r25                ; r24:r25 = result in Q15 [0..32768]
+
+    ; Clamp +32768 (0x8000) to +32767 (0x7FFF)
+    cpi  r25, 0x80
+    brne 2f
+    ldi  r24, 0xFF
+    ldi  r25, 0x7F
+2:
+    ; 10. Negate result in quadrants 1 and 2
+    mov  r20, r18
+    lsl  r20
+    eor  r18, r20
+    sbrs r18, 7
+    rjmp 3f
+    com  r24
+    com  r25
+    adiw r24, 1
+3:
+    ret
+
+.global dsu_sincos_fix
+
+; void dsu_sincos_fix(uint16_t angle, int16_t *sin_out, int16_t *cos_out)
+; Inputs:
+;   r24:r25 = angle in [0..65535]
+;   r22:r23 = sin_out pointer
+;   r20:r21 = cos_out pointer
+dsu_sincos_fix:
+    push  r16
+    push  r17
+    push  r28
+    push  r29
+
+    movw  r16, r24          ; Save original angle in r16:r17
+    movw  r28, r22          ; Save sin_out pointer in Y (r28:r29)
+    movw  r30, r20          ; Save cos_out pointer in Z (r30:r31)
+
+    ; 1. Compute cos(angle) -> r24:r25 (Z is untouched by dsu_cos_fix)
+    rcall dsu_cos_fix
+    st    Z+, r24           ; *cos_out = low byte
+    st    Z,  r25           ; *(cos_out + 1) = high byte
+
+    ; 2. Compute sin(angle) = cos(angle - 16384) -> r24:r25
+    movw  r24, r16          ; Restore original angle
+    subi  r25, 0x40         ; angle -= 16384
+    rcall dsu_cos_fix
+    st    Y+, r24           ; *sin_out = low byte
+    st    Y,  r25           ; *(sin_out + 1) = high byte
+
+    pop   r29
+    pop   r28
+    pop   r17
+    pop   r16
+    ret
+
+
+
+
+
+ 
+ .global dsu_probe_opcode
+
+; long dsu_probe_opcode(long da, int dx, int dy, uint8_t opcode)
+;
+; Inputs follow the existing assembly convention:
+;   DA     : r22, r24 (as used by existing DA load routines)
+;   DX     : r20
+;   DY     : r18
+;   opcode : r16
+;
+; Returns the accumulator using the existing DA read convention.
+
+dsu_probe_opcode:
+    ; Clear operand registers first
+    clr r0
+    out DSDX, r0
+    out DSDY, r0
+    nop
+
+    ; Load the initial accumulator
+    out DSAL, r22
+    out DSAH, r24
+    nop
+
+    ; Load operands
+    out DSDX, r20
+    out DSDY, r18
+    nop
+    
+        ; Execute instruction
+    out DSIR, r16
+    nop
+
+    ; Read DSCR FIRST
+    in r20, 0x20
+
+    ; Then read accumulator
+    in r22, DSAL
+    in r24, DSAH
+
+    ret
+
 
 dsu_init:
 	ldi r20, 0x80
@@ -412,14 +955,15 @@ local_xmscuu1:
     nop
     out DSAL, r22       
     out DSAH, r24
+    nop
     out DSDX, r20       
     out DSDY, r18
     ldi r20, XMULUU
     out DSIR, r20
     nop
-    //ldi r20, SBAY
-    out DSIR, r20
-    nop
+    ;ldi r20, SBAY
+    ;out DSIR, r20
+    ;nop
     in  r22, DSAL
     in  r24, DSAH
     ret
@@ -692,6 +1236,7 @@ dsu_xmnluu:
 	out DSDY, r22	; set dy
 	ldi r20, XMNLUU	; load opcode
 	out DSIR, r20	; do multiply
+	nop
 	in	r22, DSAL	; {r25, r24} = DAL
 	in	r24, DSAH	; {r23, r22} = DAH
 	ret
@@ -1504,6 +2049,7 @@ dsu_ashr3:
 	;andi r20, 0xf	;
 	or r20, r21		; set shn
 	out DSIR, r20	; do shift
+	nop
 	in  r22, DSAL	; {r25, r24} = DAL
 	in  r24, DSAH	; {r23, r22} = DAH
 	ret

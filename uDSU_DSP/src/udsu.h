@@ -10,6 +10,23 @@
 
 #include <avr/io.h>
 
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+int16_t dsu_cos_fix(uint16_t angle);
+int16_t dsu_sin_fix(uint16_t angle);
+void    dsu_sincos_fix(uint16_t angle, int16_t *sin_out, int16_t *cos_out);
+uint16_t dsu_mag(int16_t i, int16_t q);
+uint16_t dsu_atan2(int16_t y, int16_t x);
+
+#ifdef __cplusplus
+}
+#endif
+
+
 extern "C" unsigned long local_xmacsu0(
     int dx,
     unsigned int dy
