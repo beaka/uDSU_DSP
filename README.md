@@ -1,6 +1,6 @@
 WIP uDSC library for Arduino. Of course only applicable to the LGT8F328P.
 
-Math functions implemented are in the header file and two examples are implemented so far, FIR filter and Biquad.
+Math functions implemented are in the header file and two examples are implemented so far, FIR filter and Biquad. ( Added FFT and some trig )
 
 Added some trig functions in asm,
 
