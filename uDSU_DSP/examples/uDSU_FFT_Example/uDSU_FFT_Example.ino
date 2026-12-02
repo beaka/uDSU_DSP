@@ -8,7 +8,7 @@ constexpr uint16_t FFT_BINS = 32;
 constexpr uint16_t FFT_SIZE = FFT_BINS * 2; // 128, 64, or 32 samples
 
 constexpr float SAMPLE_RATE_HZ = 8000.0f;
-constexpr float SIGNAL_FREQ_HZ = 1000.0f;
+constexpr float SIGNAL_FREQ_HZ = 2000.0f;
 constexpr float BIN_RESOLUTION_HZ = SAMPLE_RATE_HZ / FFT_SIZE;
 
 uDSU_FFT<FFT_SIZE> fft;
@@ -63,5 +63,5 @@ void loop() {
     //}
   }
 
-  //delay(5000);
+  delay(5000);
 }
