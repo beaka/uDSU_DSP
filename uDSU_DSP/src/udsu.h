@@ -26,6 +26,16 @@ uint16_t dsu_atan2(int16_t y, int16_t x);
 }
 #endif
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+void dsu_sincos_cordic(int16_t angle, int16_t *sin_out, int16_t *cos_out);
+
+#ifdef __cplusplus
+}
+#endif
+
 
 extern "C" unsigned long local_xmacsu0(
     int dx,
