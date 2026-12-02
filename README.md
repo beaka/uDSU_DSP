@@ -1,7 +1,8 @@
 WIP uDSC library for Arduino. Of course only applicable to the LGT8F328P.
 
 Modified FFT class to take different sizes eg 128, 64, 32, 16, 8 bins. 
-Speeds: 128: 6.1us, 64: 2.7us, 32: 1.12us.
+
+Speeds: 128: 6.1ms, 64: 2.7ms, 32: 1.12ms.
 
 Math functions implemented are in the header file and two examples are implemented so far, FIR filter and Biquad. ( Added FFT and some trig )
 
