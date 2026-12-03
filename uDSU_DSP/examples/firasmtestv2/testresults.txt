@@ -1,0 +1,13 @@
+--- impulse response: update() ---
+15 taps: 1 2 3 4 5 6  PASS
+31 taps: 1 2 3 4 5 6  PASS
+47 taps: 1 2 3 4 5 6  PASS
+--- impulse response: processBlock() ---
+15 taps: 1 2 3 4 5 6  PASS
+31 taps: 1 2 3 4 5 6  PASS
+47 taps: 1 2 3 4 5 6  PASS
+--- timing of processBlock(REPS=16) ---
+  15 taps per call=109.1 cycles = 3.41 us
+  31 taps per call=169.1 cycles = 5.28 us
+  47 taps per call=229.1 cycles = 7.16 us
+=== done ===
